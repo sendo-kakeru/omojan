@@ -10,7 +10,7 @@
 		"node": "26.14.0"
 	},
 	"name": "omojan",
-	"packageManager": "pnpm@12.23.0",
+	"packageManager": "pnpm@12.25.1",
 	"private": true,
 	"scripts": {
 		"build": "turbo run build",
