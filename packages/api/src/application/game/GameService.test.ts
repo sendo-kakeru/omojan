@@ -4,13 +4,15 @@ import {
 	gameTable,
 	type PlayerId,
 	type PlayerSeat,
+	playerCardTable,
 	playerTable,
 	type RoundNo,
 	roundTable,
+	roundThemeTable,
 	submissionTable,
 	voteTable,
 } from "@repo/db/schemas";
-import { asc, eq } from "drizzle-orm";
+import { asc, count, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, test } from "vitest";
 import { createTestDbClient } from "../../__tests__/createTestDbClient";
 import { GameService } from "./GameService";
@@ -127,12 +129,133 @@ describe("GameService", () => {
 
 	beforeEach(async () => {
 		await db.delete(voteTable);
+		await db.delete(playerCardTable);
 		await db.delete(submissionTable);
+		await db.delete(roundThemeTable);
 		await db.delete(roundTable);
 		await db.delete(playerTable);
 		await db.delete(gameTable);
 		await db.delete(gameCounterTable);
 		await db.insert(gameCounterTable).values({ count: 5, status: "finished" });
+	});
+
+	describe("initializeGame", () => {
+		/**
+		 * プレイヤーごとの手持ち牌IDを比較しやすい形に変換する
+		 */
+		const toCardIdsByPlayer = (
+			players: { id: PlayerId; cards: { id: string }[] }[],
+		): { cardIds: string[]; id: PlayerId }[] =>
+			players.map((player) => ({
+				cardIds: player.cards.map((card) => card.id).sort(),
+				id: player.id,
+			}));
+
+		test("4ラウンド・テーマ牌・各プレイヤー7枚の手持ち牌を作成し、DBと同じ内容を返す", async () => {
+			const gameId = await insertGame("active");
+			const playerIds = await insertPlayers({ gameId, playerCount: 4 });
+
+			const result = await gameService.initializeGame({ gameId });
+
+			// 各ラウンドにテーマ牌が1枚ずつ紐づき、返り値のラウンド番号とテーマ牌の対応がDBと一致する
+			const roundThemes = await db
+				.select({ roundNo: roundTable.roundNo, text: roundThemeTable.text })
+				.from(roundTable)
+				.innerJoin(roundThemeTable, eq(roundThemeTable.roundId, roundTable.id))
+				.where(eq(roundTable.gameId, gameId))
+				.orderBy(asc(roundTable.roundNo));
+			expect(roundThemes.map((roundTheme) => roundTheme.roundNo)).toEqual([
+				1, 2, 3, 4,
+			]);
+			expect(result.themes).toEqual(
+				new Map(
+					roundThemes.map((roundTheme) => [
+						roundTheme.roundNo,
+						roundTheme.text,
+					]),
+				),
+			);
+
+			// 手持ち牌は未使用の状態で各プレイヤーに7枚ずつ配られ、返り値の手持ち牌がDBと一致する
+			const cards = await db
+				.select({
+					id: playerCardTable.id,
+					playerId: playerCardTable.playerId,
+					roundId: playerCardTable.roundId,
+					submissionId: playerCardTable.submissionId,
+					text: playerCardTable.text,
+				})
+				.from(playerCardTable)
+				.where(eq(playerCardTable.gameId, gameId));
+			expect(cards).toHaveLength(28);
+			expect(
+				cards.every(
+					(card) => card.roundId === null && card.submissionId === null,
+				),
+			).toBe(true);
+
+			expect(result.players.map((player) => player.id)).toEqual(playerIds);
+			for (const player of result.players) {
+				const playerCards = cards.filter((card) => card.playerId === player.id);
+				expect(playerCards).toHaveLength(7);
+				expect(player.cards).toHaveLength(7);
+				expect(player.cards).toEqual(
+					expect.arrayContaining(
+						playerCards.map((card) => ({
+							id: card.id,
+							used: false,
+							word: card.text,
+						})),
+					),
+				);
+			}
+
+			// テーマ牌と手持ち牌の単語は重複しない
+			const words = [
+				...roundThemes.map((roundTheme) => roundTheme.text),
+				...cards.map((card) => card.text),
+			];
+			expect(new Set(words).size).toBe(32);
+		});
+
+		test("既に初期化済みの場合はデータを重複作成せず、初回と同じ内容を返す", async () => {
+			const gameId = await insertGame("active");
+			await insertPlayers({ gameId, playerCount: 4 });
+
+			const first = await gameService.initializeGame({ gameId });
+			const second = await gameService.initializeGame({ gameId });
+
+			const [roundCount] = await db
+				.select({ count: count() })
+				.from(roundTable)
+				.where(eq(roundTable.gameId, gameId));
+			const [cardCount] = await db
+				.select({ count: count() })
+				.from(playerCardTable)
+				.where(eq(playerCardTable.gameId, gameId));
+			expect(roundCount?.count).toBe(4);
+			expect(cardCount?.count).toBe(28);
+
+			expect(second.themes).toEqual(first.themes);
+			expect(toCardIdsByPlayer(second.players)).toEqual(
+				toCardIdsByPlayer(first.players),
+			);
+		});
+
+		test("プレイヤーが4人未満の場合は409エラーになり、ラウンドを作成しない", async () => {
+			const gameId = await insertGame("active");
+			await insertPlayers({ gameId, playerCount: 3 });
+
+			await expect(
+				gameService.initializeGame({ gameId }),
+			).rejects.toMatchObject({ status: 409 });
+
+			const [roundCount] = await db
+				.select({ count: count() })
+				.from(roundTable)
+				.where(eq(roundTable.gameId, gameId));
+			expect(roundCount?.count).toBe(0);
+		});
 	});
 
 	describe("endGame", () => {

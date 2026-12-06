@@ -100,27 +100,14 @@ export class GameService {
 
 			const { themeWords, playerWords } = this.getGameWords();
 
-			// 4ラウンド作成
-			const roundIds: RoundId[] = [];
+			// NOTE: DB との往復回数を減らすため、ループ内で1行ずつ INSERT せず、
+			// 値を配列に集めてからテーブルごとに1回の INSERT にまとめる
+
+			// テーマ牌をラウンドごとに割り当てる
+			const roundGroupedThemes = new Map<RoundNo, RoundTheme["text"]>();
 			for (let roundNo = 1; roundNo <= 4; roundNo++) {
 				if (!isRoundNo(roundNo)) continue;
 
-				const [round] = await tx
-					.insert(roundTable)
-					.values({
-						gameId,
-						roundNo,
-					})
-					.returning({ id: roundTable.id });
-
-				if (!round) {
-					throw new HTTPException(500, {
-						message: "ラウンドの作成に失敗しました",
-					});
-				}
-				roundIds.push(round.id);
-
-				// テーマ牌を作成
 				const themeWord = themeWords[roundNo - 1];
 				if (!themeWord) {
 					// 通常はあり得ない
@@ -128,21 +115,46 @@ export class GameService {
 						message: "テーマ牌の抽出に失敗しました",
 					});
 				}
+				roundGroupedThemes.set(roundNo, themeWord);
+			}
 
-				await tx.insert(roundThemeTable).values({
-					roundId: round.id,
-					text: themeWord,
+			// 4ラウンド作成
+			const rounds = await tx
+				.insert(roundTable)
+				.values(
+					[...roundGroupedThemes.keys()].map((roundNo) => ({
+						gameId,
+						roundNo,
+					})),
+				)
+				.returning({ id: roundTable.id, roundNo: roundTable.roundNo });
+
+			if (rounds.length !== roundGroupedThemes.size) {
+				throw new HTTPException(500, {
+					message: "ラウンドの作成に失敗しました",
 				});
 			}
 
+			// テーマ牌を作成
+			// NOTE: RETURNING の行順は保証されないため、配列の位置ではなく roundNo でテーマ牌と対応付ける
+			const roundThemeValues: (typeof roundThemeTable.$inferInsert)[] = [];
+			for (const round of rounds) {
+				const themeWord = roundGroupedThemes.get(round.roundNo);
+				if (!themeWord) {
+					throw new HTTPException(500, {
+						message: "ラウンドの作成に失敗しました",
+					});
+				}
+				roundThemeValues.push({ roundId: round.id, text: themeWord });
+			}
+			await tx.insert(roundThemeTable).values(roundThemeValues);
+
 			// 各プレイヤーに7枚の手持ち牌を配布
 			// カードはゲームに紐づき、使用時にラウンドと紐づける
-			const playerCardsMap = new Map<PlayerId, GamePlayerCard[]>();
+			const playerCardValues: (typeof playerCardTable.$inferInsert)[] = [];
 			let handWordIndex = 0;
 
 			for (const player of players) {
-				const cardsForPlayer: GamePlayerCard[] = [];
-
 				for (let i = 0; i < 7; i++) {
 					const word = playerWords[handWordIndex];
 					if (!word) {
@@ -151,33 +163,27 @@ export class GameService {
 						});
 					}
 
-					const [card] = await tx
-						.insert(playerCardTable)
-						.values({
-							gameId,
-							playerId: player.id,
-							text: word,
-						})
-						.returning({ id: playerCardTable.id, text: playerCardTable.text });
-
-					if (card) {
-						cardsForPlayer.push({ id: card.id, used: false, word: card.text });
-					}
+					playerCardValues.push({ gameId, playerId: player.id, text: word });
 					handWordIndex++;
 				}
-				playerCardsMap.set(player.id, cardsForPlayer);
 			}
 
-			// テーマをラウンドごとにグルーピング
-			const roundGroupedThemes = new Map<RoundNo, RoundTheme["text"]>();
-			for (let i = 0; i < themeWords.length; i++) {
-				const roundNo = i + 1;
-				if (!isRoundNo(roundNo)) continue;
+			const cards = await tx
+				.insert(playerCardTable)
+				.values(playerCardValues)
+				.returning({
+					id: playerCardTable.id,
+					playerId: playerCardTable.playerId,
+					text: playerCardTable.text,
+				});
 
-				const themeWord = themeWords[i];
-				if (themeWord) {
-					roundGroupedThemes.set(roundNo, themeWord);
-				}
+			// 手持ち牌をプレイヤーごとにグルーピング
+			// NOTE: RETURNING の行順は保証されないため、配列の位置ではなく playerId で対応付ける
+			const playerCardsMap = new Map<PlayerId, GamePlayerCard[]>();
+			for (const card of cards) {
+				const cardsForPlayer = playerCardsMap.get(card.playerId) ?? [];
+				cardsForPlayer.push({ id: card.id, used: false, word: card.text });
+				playerCardsMap.set(card.playerId, cardsForPlayer);
 			}
 
 			return {
