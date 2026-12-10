@@ -141,9 +141,7 @@ describe("gameRoutes", () => {
 
 					// プレイヤーカード作成（提出と紐付け）
 					await db.insert(playerCardTable).values({
-						gameId: game.id,
 						playerId: data.playerId,
-						roundId: data.roundId,
 						submissionId: submission.id,
 						text: data.cardText,
 					});
@@ -269,9 +267,7 @@ describe("gameRoutes", () => {
 						});
 
 						await db.insert(playerCardTable).values({
-							gameId: game.id,
 							playerId: player.id,
-							roundId: round.id,
 							submissionId: submission.id,
 							text: "カード",
 						});
@@ -483,9 +479,7 @@ describe("gameRoutes", () => {
 				.returning();
 
 			await db.insert(playerCardTable).values({
-				gameId: game.id,
 				playerId: player.id,
-				roundId: round.id,
 				submissionId: submission.id,
 				text: "讃岐",
 			});
@@ -548,9 +542,7 @@ describe("gameRoutes", () => {
 				.returning();
 
 			await db.insert(playerCardTable).values({
-				gameId: game.id,
 				playerId: player.id,
-				roundId: round.id,
 				submissionId: submission.id,
 				text: "タワー",
 			});

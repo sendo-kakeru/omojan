@@ -136,7 +136,6 @@ export class GameService {
 			}
 
 			// 各プレイヤーに7枚の手持ち牌を配布
-			// カードはゲームに紐づき、使用時にラウンドと紐づける
 			const playerCardsMap = new Map<PlayerId, GamePlayerCard[]>();
 			let handWordIndex = 0;
 
@@ -154,7 +153,6 @@ export class GameService {
 					const [card] = await tx
 						.insert(playerCardTable)
 						.values({
-							gameId,
 							playerId: player.id,
 							text: word,
 						})
@@ -283,14 +281,12 @@ export class GameService {
 				throw new HTTPException(500, { message: "提出に失敗しました" });
 			}
 
-			// プレイヤーカードに提出IDとラウンドIDを紐付け
-			// カードはゲームに紐づいており、使用時にラウンドと紐付ける
+			// プレイヤーカードに提出IDを紐付け
 			await tx
 				.update(playerCardTable)
-				.set({ roundId: round.id, submissionId: savedSubmission.id })
+				.set({ submissionId: savedSubmission.id })
 				.where(
 					and(
-						eq(playerCardTable.gameId, gameId),
 						eq(playerCardTable.playerId, playerId),
 						eq(playerCardTable.text, text),
 					),
@@ -726,6 +722,7 @@ export class GameService {
 		const submissionIds = submissions.map(
 			(submission) => submission.submissionId,
 		);
+		const playerIds = players.map((player) => player.id);
 		const cards = await this.db
 			.select({
 				submissionId: playerCardTable.submissionId,
@@ -734,7 +731,7 @@ export class GameService {
 			.from(playerCardTable)
 			.where(
 				and(
-					eq(playerCardTable.gameId, gameId),
+					inArray(playerCardTable.playerId, playerIds),
 					inArray(playerCardTable.submissionId, submissionIds),
 				),
 			);
@@ -883,6 +880,7 @@ export class GameService {
 			.where(inArray(roundThemeTable.roundId, roundIds));
 
 		// 既存のプレイヤーカードを取得
+		const playerIds = players.map((player) => player.id);
 		const playerCards = await tx
 			.select({
 				id: playerCardTable.id,
@@ -891,7 +889,7 @@ export class GameService {
 				text: playerCardTable.text,
 			})
 			.from(playerCardTable)
-			.where(eq(playerCardTable.gameId, gameId));
+			.where(inArray(playerCardTable.playerId, playerIds));
 
 		// テーマをラウンドごとにグルーピング
 		const roundGroupedThemes = new Map<RoundNo, RoundTheme["text"]>();

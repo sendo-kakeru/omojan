@@ -47,9 +47,7 @@ PLAYER {
 PLAYER_CARD {
     text id PK
     text text
-    text game_id FK
     text player_id FK
-    text round_id FK "nullable"
     text submission_id FK "nullable"
     text created_at
     text updated_at
@@ -94,12 +92,10 @@ USER o|--o{ PLAYER : "has"
 
 GAME ||--o{ PLAYER : "has"
 GAME ||--o{ ROUND : "has"
-GAME ||--o{ PLAYER_CARD : "has"
 
 ROUND ||--o{ ROUND_THEME : "has"
 ROUND ||--o{ SUBMISSION : "has"
 ROUND ||--o{ VOTE : "has"
-ROUND o|--o{ PLAYER_CARD : "has"
 
 PLAYER ||--o{ PLAYER_CARD : "has"
 PLAYER ||--o{ SUBMISSION : "creates"
