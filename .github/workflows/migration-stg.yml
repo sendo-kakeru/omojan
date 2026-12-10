@@ -3,16 +3,25 @@ on:
   push:
     branches:
       - staging
+
+permissions:
+  contents: read
+
+# 途中で止めると中途半端な状態になるため、キャンセルせず直列に実行する
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
 jobs:
   migration:
     runs-on: ubuntu-latest
     environment: staging
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
       - name: Setup pnpm
-        uses: ./.github/actions/setup-pnpm
+        uses: $/.github/actions/setup-pnpm
 
       - name: Build dependencies packages
         run: |

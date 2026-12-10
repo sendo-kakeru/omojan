@@ -42,6 +42,13 @@
 			"tag": "0005_daily_wolfpack",
 			"version": "6",
 			"when": 1792015173819
+		},
+		{
+			"breakpoints": true,
+			"idx": 6,
+			"tag": "0006_chubby_vision",
+			"version": "6",
+			"when": 1796906491477
 		}
 	],
 	"version": "7"

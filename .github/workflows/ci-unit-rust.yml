@@ -5,10 +5,19 @@ on:
     types:
       - opened
       - synchronize
+      - reopened
     paths:
       - "packages/image-processor/**"
       - ".github/workflows/ci-unit-rust.yml"
       - ".github/workflows/deploy-image-processor-*.yml"
+
+permissions:
+  contents: read
+
+# 同じ PR に新しい push があったら古い実行を止める
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   unit-test:
@@ -17,10 +26,10 @@ jobs:
       run:
         working-directory: packages/image-processor
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
       - name: Cache cargo
-        uses: actions/cache@v6
+        uses: actions/cache@v6.1.0
         with:
           path: |
             ~/.cargo/registry

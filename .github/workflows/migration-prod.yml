@@ -2,16 +2,22 @@ name: Migration Production
 on:
   # deploy-migration-api-web-prod.yml から呼び出す
   workflow_call:
+
+permissions:
+  contents: read
+
+# concurrency は呼び出し元で設定済み（ここに書くと group が衝突しうる）
+
 jobs:
   migration:
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
       - name: Setup pnpm
-        uses: ./.github/actions/setup-pnpm
+        uses: $/.github/actions/setup-pnpm
 
       - name: Build dependencies packages
         run: |
