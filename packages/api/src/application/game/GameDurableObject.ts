@@ -123,11 +123,11 @@ export class GameDurableObject extends DurableObject<Env> {
 	/**
 	 * ctx.storageからゲーム状態を復元する
 	 */
-	private async restoreState(): Promise<void> {
+	private async restoreState(): Promise<boolean> {
 		const persistedState =
 			await this.ctx.storage.get<PersistedGameState>(STORAGE_KEY);
 
-		if (!persistedState) return;
+		if (!persistedState) return false;
 
 		this.gameId = persistedState.gameId;
 		this.state = persistedState.state;
@@ -136,6 +136,7 @@ export class GameDurableObject extends DurableObject<Env> {
 		this.themes = new Map(persistedState.themes);
 		this.timeLimit = persistedState.timeLimit;
 		this.players = persistedState.players;
+		return true;
 	}
 
 	/**
@@ -143,7 +144,7 @@ export class GameDurableObject extends DurableObject<Env> {
 	 */
 	async fetch(request: Request): Promise<Response> {
 		// Durable Objectのハイバネーション復帰時に状態を復元
-		await this.restoreState();
+		const hasPersistedState = await this.restoreState();
 
 		const { gameId, token, connectSeq } = this.getSearchParams(request);
 		this.ensureGameId({ gameId });
@@ -207,10 +208,8 @@ export class GameDurableObject extends DurableObject<Env> {
 			await this.sendCurrentStateToPlayer({ playerId: player.id, server });
 		}
 
-		// 接続待ちのカウント開始
-		// 先に入ったプレイヤーが既にalarmをセットしている可能性があるため確認
-		const currentAlarm = await this.ctx.storage.getAlarm();
-		if (currentAlarm === null) {
+		// getAlarm() は alarm の実行中にも null を返すため、alarm の有無では判定しない
+		if (!hasPersistedState && this.state === "WAITING") {
 			await this.ctx.storage.setAlarm(Date.now() + TIMING.INITIAL_WAIT_MS);
 		}
 
@@ -282,6 +281,10 @@ export class GameDurableObject extends DurableObject<Env> {
 	}
 
 	async alarm(): Promise<void> {
+		// この alarm の実行を待つ間に、先行のイベントが次の alarm を設定していたら、この呼び出しは古い。
+		const scheduledAt = await this.ctx.storage.getAlarm();
+		if (scheduledAt !== null && scheduledAt > Date.now()) return;
+
 		await this.restoreState();
 		if (!this.gameId) return;
 		await this.ctx.storage.deleteAlarm();
