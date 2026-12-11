@@ -95,6 +95,7 @@ export class GameDurableObject extends DurableObject<Env> {
 	 *　連打対策
 	 */
 	private reactionLastSentAt: Map<PlayerId, number> = new Map();
+	private eventQueueTail: Promise<void> = Promise.resolve();
 
 	constructor(ctx: DurableObjectState, env: Env) {
 		super(ctx, env);
@@ -140,14 +141,22 @@ export class GameDurableObject extends DurableObject<Env> {
 	}
 
 	/**
+	 * blockConcurrencyWhile() は実行中の alarm が開いた DB トランザクションまで止め、ロック待ちで約 5 秒固まるため使わない
+	 */
+	private runExclusive<T>(task: () => Promise<T>): Promise<T> {
+		const result = this.eventQueueTail.then(task);
+		this.eventQueueTail = result.then(
+			() => undefined,
+			() => undefined,
+		);
+		return result;
+	}
+
+	/**
 	 * HTTP/WS のリクエストを受け取り、WebSocket のみを受け付ける。
 	 */
 	async fetch(request: Request): Promise<Response> {
-		// Durable Objectのハイバネーション復帰時に状態を復元
-		const hasPersistedState = await this.restoreState();
-
 		const { gameId, token, connectSeq } = this.getSearchParams(request);
-		this.ensureGameId({ gameId });
 
 		// ゲームステータスをチェック（終了したゲームへの接続を拒否）
 		await this.ensureGameNotFinished({ gameId });
@@ -158,8 +167,33 @@ export class GameDurableObject extends DurableObject<Env> {
 			});
 		}
 
-		// WS リクエストをアップグレードし、参加者一覧を即時配信する。
 		const player = await this.verifyPlayer({ gameId, token });
+
+		// DB の確認はゲームの状態を使わないので、キューに入る前に済ませる。キューの中で DB を待つと alarm も待たされる
+		return await this.runExclusive(() =>
+			this.handleConnect({ connectSeq, gameId, player }),
+		);
+	}
+
+	private async handleConnect({
+		connectSeq,
+		gameId,
+		player,
+	}: {
+		connectSeq: number;
+		gameId: GameId;
+		player: Pick<Player, "id">;
+	}): Promise<Response> {
+		// Durable Objectのハイバネーション復帰時に状態を復元
+		const hasPersistedState = await this.restoreState();
+
+		// 状態がないのは、最初の接続か、キューで待つ間にゲームが終わったとき。終わったゲームを始め直さないよう確認し直す
+		if (!hasPersistedState) {
+			await this.ensureGameNotFinished({ gameId });
+		}
+		this.ensureGameId({ gameId });
+
+		// WS リクエストをアップグレードし、参加者一覧を即時配信する。
 		const [client, server] = Object.values(new WebSocketPair());
 
 		if (!client || !server) {
@@ -258,7 +292,7 @@ export class GameDurableObject extends DurableObject<Env> {
 		}
 
 		// SUBMIT/VOTE: 排他制御を取得してゲーム状態を安全に更新
-		await this.ctx.blockConcurrencyWhile(async () => {
+		await this.runExclusive(async () => {
 			await this.restoreState();
 
 			switch (parsedMessage.type) {
@@ -281,6 +315,10 @@ export class GameDurableObject extends DurableObject<Env> {
 	}
 
 	async alarm(): Promise<void> {
+		await this.runExclusive(() => this.handleAlarm());
+	}
+
+	private async handleAlarm(): Promise<void> {
 		// この alarm の実行を待つ間に、先行のイベントが次の alarm を設定していたら、この呼び出しは古い。
 		const scheduledAt = await this.ctx.storage.getAlarm();
 		if (scheduledAt !== null && scheduledAt > Date.now()) return;
