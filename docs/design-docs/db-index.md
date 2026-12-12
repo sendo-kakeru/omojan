@@ -29,7 +29,7 @@ Turso の Rows Read 課金を削減するため、全件スキャンが発生し
 | 2   | `submission`  | `submission_round_id_idx`       | `(round_id)`          | INDEX  | ラウンド結果の発表、結果画面、終了済み一覧、ユーザー戦績                                         |
 | 3   | `vote`        | `vote_round_id_idx`             | `(round_id)`          | INDEX  | 各投票（投票数の集計）、投票の時間切れ、ラウンド結果の発表、結果画面、終了済み一覧、ユーザー戦績 |
 | 4   | `round_theme` | `round_theme_round_id_idx`      | `(round_id)`          | INDEX  | 結果画面、ゲーム開始の再実行                                                                     |
-| 5   | `player_card` | `player_card_game_id_idx`       | `(game_id)`           | INDEX  | 結果画面（クエリ修正後）、ゲーム開始の再実行、ゲームの削除                                       |
+| 5   | `player_card` | `player_card_game_id_idx`       | `(game_id)`           | INDEX  | 結果画面（クエリ修正後）、ゲーム開始の再実行、ゲームの削除（2026-12-10 に削除。下記参照）        |
 | 6   | `submission`  | `submission_player_id_idx`      | `(player_id)`         | INDEX  | 各投票（投票先の提出の取得）、プレイヤーの削除（退出・切断・Cleanup）                            |
 | 7   | `player_card` | `player_card_player_id_idx`     | `(player_id)`         | INDEX  | 各提出（使用したカードの紐付け）、プレイヤーの削除（退出・切断・Cleanup）                        |
 
@@ -76,6 +76,16 @@ Turso の Rows Read 課金を削減するため、全件スキャンが発生し
 | `vote (submission_id)` / `player_card (round_id)` | FK チェック専用。submission / round を直接削除する処理はなく、削除されるのはラウンド作成済みのゲームの削除（中断・Cleanup）によるカスケードのみ。1件あたりは最大約 1,000G 行と重いが、発生頻度が低いため見送る |
 | `vote (round_id, submission_id)`（カバリング）    | 課金上は `(round_id)` と同じ行数になるため利点なし                                                                                                                                                             |
 | `game (status, created_at)`                       | 募集中一覧用。既存の `game_status_updated_at_idx (status, updated_at)` で waiting の行に絞り込めており、waiting の部屋は1時間で Cleanup され件数も少ないため、ソート用の追加効果が小さい                       |
+
+#### `player_card` の `game_id`・`round_id` 削除（2026-12-10）
+
+`player_card` から `game_id` と `round_id` を削除した。`game_id` は `player` から、`round_id` は `submission` からたどれるためである。この削除で、本ドキュメントの次の記述が変わった。
+
+- #5 `player_card_game_id_idx` は `game_id` とともに削除した
+- `getResult` と `getExistingGameData` は、取得済みのプレイヤー ID で `player_id IN (...)` と絞り、#7 を使う。`IN` はプレイヤー ID ごとに範囲を引き直すため、sqld の `rows_read` は `game_id` で絞る場合の 29 行から 36 行に増える（`.scanstats` ではどちらも 28 行）
+- 「クエリ修正」で追加した `game_id` 条件は、上記の `player_id` 条件に置き換えた
+- `player_card (round_id)` は FK がなくなったため、見送るインデックスの対象外になった
+- 1ゲームあたりのインデックス側の書き込みは、`player_card` が 56 から 28 になり、合計が 112 から 84 になる
 
 ### 既存のものとの相違点
 
@@ -271,3 +281,4 @@ export const roundTable = sqliteTable(
 | 編集日     | 編集者       | 内容     |
 | ---------- | ------------ | -------- |
 | 2026-10-08 | sendo-kakeru | 初版作成 |
+| 2026-12-10 | sendo-kakeru | `player_card` の `game_id`・`round_id` 削除を反映 |

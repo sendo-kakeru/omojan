@@ -1,9 +1,11 @@
+import type { GamePlayerCard } from "@repo/db/models";
 import {
 	type GameId,
 	gameCounterTable,
 	gameTable,
 	type PlayerId,
 	type PlayerSeat,
+	playerCardTable,
 	playerTable,
 	type RoundNo,
 	roundTable,
@@ -14,6 +16,8 @@ import { asc, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, test } from "vitest";
 import { createTestDbClient } from "../../__tests__/createTestDbClient";
 import { GameService } from "./GameService";
+
+type InitializedGame = Awaited<ReturnType<GameService["initializeGame"]>>;
 
 describe("GameService", () => {
 	const db = createTestDbClient();
@@ -124,6 +128,30 @@ describe("GameService", () => {
 			.orderBy(asc(playerTable.seat));
 		return players.map((player) => player.isWinner);
 	};
+
+	/**
+	 * 4人のゲームを作成し、initializeGame で開始する
+	 */
+	const startGame = async (): Promise<{
+		game: InitializedGame;
+		gameId: GameId;
+	}> => {
+		const gameId = await insertGame("active");
+		await insertPlayers({ gameId, playerCount: 4 });
+		return { game: await gameService.initializeGame({ gameId }), gameId };
+	};
+
+	/**
+	 * 全プレイヤーの手持ち牌を、持ち主のプレイヤー ID を付けてカード ID 順で返す
+	 */
+	const listCards = (
+		game: InitializedGame,
+	): (GamePlayerCard & { playerId: PlayerId })[] =>
+		game.players
+			.flatMap((player) =>
+				player.cards.map((card) => ({ ...card, playerId: player.id })),
+			)
+			.sort((a, b) => a.id.localeCompare(b.id));
 
 	beforeEach(async () => {
 		await db.delete(voteTable);
@@ -285,6 +313,136 @@ describe("GameService", () => {
 				false,
 				false,
 			]);
+		});
+	});
+
+	describe("initializeGame", () => {
+		test("各プレイヤーに未使用の手持ち牌が7枚ずつ重複なく配られる", async () => {
+			const { game } = await startGame();
+
+			expect(game.players.map((player) => player.cards.length)).toEqual([
+				7, 7, 7, 7,
+			]);
+			const cards = listCards(game);
+			expect(cards.some((card) => card.used)).toBe(false);
+			expect(new Set(cards.map((card) => card.word)).size).toBe(28);
+		});
+
+		test("開始済みのゲームに対して呼んでも手持ち牌は配り直されない", async () => {
+			const { game, gameId } = await startGame();
+
+			const restarted = await gameService.initializeGame({ gameId });
+
+			expect(listCards(restarted)).toEqual(listCards(game));
+		});
+	});
+
+	describe("saveSubmission", () => {
+		test("提出したカードだけが使用済みになる", async () => {
+			const { game, gameId } = await startGame();
+			const [submitter] = game.players;
+			const submittedCard = submitter.cards[2];
+
+			await gameService.saveSubmission({
+				gameId,
+				playerId: submitter.id,
+				position: "prefix",
+				roundNo: 1,
+				text: submittedCard.word,
+			});
+
+			const restarted = await gameService.initializeGame({ gameId });
+			expect(listCards(restarted)).toEqual(
+				listCards(game).map((card) => ({
+					...card,
+					used: card.id === submittedCard.id,
+				})),
+			);
+		});
+
+		test("他のゲームに同じ単語のカードがあっても使用済みにならない", async () => {
+			const { game, gameId } = await startGame();
+			const other = await startGame();
+			const [submitter] = game.players;
+			const submittedCard = submitter.cards[0];
+			await db
+				.update(playerCardTable)
+				.set({ text: submittedCard.word })
+				.where(eq(playerCardTable.id, other.game.players[0].cards[0].id));
+
+			await gameService.saveSubmission({
+				gameId,
+				playerId: submitter.id,
+				position: "suffix",
+				roundNo: 1,
+				text: submittedCard.word,
+			});
+
+			const restartedOther = await gameService.initializeGame({
+				gameId: other.gameId,
+			});
+			expect(listCards(restartedOther).some((card) => card.used)).toBe(false);
+		});
+	});
+
+	describe("getResult", () => {
+		test("全ラウンドの提出がテーマと組み合わされて返る", async () => {
+			const { game, gameId } = await startGame();
+			const expectedSubmissions: string[][] = [];
+			for (const roundNo of [1, 2, 3, 4] as const) {
+				const theme = game.themes.get(roundNo);
+				const roundSubmissions: string[] = [];
+				for (const [index, player] of game.players.entries()) {
+					const { word } = player.cards[roundNo - 1];
+					const position = index % 2 === 0 ? "prefix" : "suffix";
+					await gameService.saveSubmission({
+						gameId,
+						playerId: player.id,
+						position,
+						roundNo,
+						text: word,
+					});
+					roundSubmissions.push(
+						position === "prefix" ? `${word}${theme}` : `${theme}${word}`,
+					);
+				}
+				expectedSubmissions.push(roundSubmissions);
+			}
+			await gameService.endGame({ gameId });
+
+			const result = await gameService.getResult({ gameId });
+
+			expect(
+				result.rounds.map((round) =>
+					round.players.map((player) => player.submission),
+				),
+			).toEqual(expectedSubmissions);
+		});
+	});
+
+	describe("deleteGame", () => {
+		test("削除したゲームの手持ち牌だけが消える", async () => {
+			const { game, gameId } = await startGame();
+			const other = await startGame();
+			const [submitter] = game.players;
+			await gameService.saveSubmission({
+				gameId,
+				playerId: submitter.id,
+				position: "prefix",
+				roundNo: 1,
+				text: submitter.cards[0].word,
+			});
+
+			await gameService.deleteGame({ gameId });
+
+			const remainingCards = await db
+				.select({ id: playerCardTable.id })
+				.from(playerCardTable);
+			expect(remainingCards.map((card) => card.id).sort()).toEqual(
+				listCards(other.game)
+					.map((card) => card.id)
+					.sort(),
+			);
 		});
 	});
 

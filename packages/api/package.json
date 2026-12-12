@@ -1,16 +1,16 @@
 {
 	"dependencies": {
 		"@libsql/client": "0.18.0",
-		"@noble/hashes": "2.4.0",
+		"@noble/hashes": "2.5.0",
 		"@oslojs/encoding": "1.1.0",
 		"@repo/db": "workspace:*",
 		"@repo/shared": "workspace:*",
 		"aws-jwt-verify": "5.2.1",
 		"drizzle-orm": "0.45.4",
 		"drizzle-valibot": "0.4.2",
-		"hono": "4.13.23",
+		"hono": "5.0.0",
 		"p-retry": "9.0.0",
-		"valibot": "1.5.0"
+		"valibot": "1.6.0"
 	},
 	"devDependencies": {
 		"@faker-js/faker": "10.6.0",
@@ -21,7 +21,7 @@
 		"drizzle-seed": "0.3.1",
 		"tsx": "4.23.15",
 		"vitest": "5.1.2",
-		"wrangler": "4.170.0"
+		"wrangler": "4.172.1"
 	},
 	"exports": {
 		".": "./dist/index.d.ts"

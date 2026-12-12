@@ -66,7 +66,7 @@ export class CleanupService {
 				.insert(gameCounterTable)
 				.values({ count: finishedCountSql, status: "finished" })
 				.onConflictDoUpdate({
-					set: { count: finishedCountSql },
+					set: { count: sql`excluded.count` },
 					target: gameCounterTable.status,
 				})
 				.returning({ count: gameCounterTable.count }),
