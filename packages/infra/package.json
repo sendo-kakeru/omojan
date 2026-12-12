@@ -8,7 +8,7 @@
 		"@types/node": "24.19.4",
 		"dotenv": "18.0.10",
 		"typescript": "7.0.2",
-		"valibot": "1.5.0"
+		"valibot": "1.6.0"
 	},
 	"license": "UNLICENSED",
 	"main": "index.ts",
