@@ -1,10 +1,7 @@
 import { InPageError } from "~/components/InPageError";
 
 export type MatchingErrorType =
-	| "notFound"
-	| "forbidden"
-	| "unauthorized"
-	| "connectionError";
+	"notFound" | "forbidden" | "unauthorized" | "connectionError";
 
 const ERROR_CONFIG: Record<
 	MatchingErrorType,
