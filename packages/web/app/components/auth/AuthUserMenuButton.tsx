@@ -38,10 +38,10 @@ export function UserMenuButton({ me }: { me: Me }) {
 	const { cache } = useSWRConfig();
 	const { showToast } = useToast();
 
-	const handleSignOut = () => {
+	const handleSignOut = async () => {
 		try {
 			cache.delete("/me");
-			cognito.signOut();
+			await cognito.signOut();
 		} catch (error) {
 			console.error("ログアウトに失敗しました:", error);
 			showToast({ title: "ログアウトに失敗しました。", type: "error" });

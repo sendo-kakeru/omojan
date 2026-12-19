@@ -1,8 +1,5 @@
 import { emailSchema } from "@repo/shared/schema";
-import {
-	CognitoUserPool,
-	type CognitoUserSession,
-} from "amazon-cognito-identity-js";
+import { CognitoAuth } from "amazon-cognito-identity-js";
 import { jwtDecode } from "jwt-decode";
 import {
 	type InferOutput,
@@ -36,15 +33,12 @@ export type CognitoIdTokenPayload = InferOutput<
 >;
 
 class Cognito {
-	private readonly userPool: CognitoUserPool;
-	/** 実行中の getCurrentSession。同時呼び出しで共有する */
-	private currentSessionPromise: Promise<CognitoUserSession | null> | null =
-		null;
+	private readonly auth: CognitoAuth;
 
 	constructor() {
-		this.userPool = new CognitoUserPool({
-			ClientId: import.meta.env.VITE_COGNITO_CLIENT_ID,
-			UserPoolId: import.meta.env.VITE_COGNITO_USER_POOL_ID,
+		this.auth = new CognitoAuth({
+			clientId: import.meta.env.VITE_COGNITO_CLIENT_ID,
+			userPoolId: import.meta.env.VITE_COGNITO_USER_POOL_ID,
 		});
 	}
 
@@ -202,9 +196,8 @@ class Cognito {
 		};
 	}
 
-	signOut(): void {
-		const cognitoUser = this.userPool.getCurrentUser();
-		if (cognitoUser) cognitoUser.signOut();
+	async signOut(): Promise<void> {
+		await this.auth.signOut();
 
 		window.location.href = `${import.meta.env.VITE_COGNITO_DOMAIN}/logout?${new URLSearchParams(
 			{
@@ -214,58 +207,22 @@ class Cognito {
 		).toString()}`;
 	}
 
-	async getCurrentSession(): Promise<CognitoUserSession | null> {
-		this.currentSessionPromise ??= new Promise<CognitoUserSession | null>(
-			(resolve) => {
-				const cognitoUser = this.userPool.getCurrentUser();
-				if (!cognitoUser) {
-					resolve(null);
-					return;
-				}
-
-				cognitoUser.getSession(
-					(error: Error | null, session: CognitoUserSession | null) => {
-						if (error || !session) {
-							resolve(null);
-							return;
-						}
-						resolve(session);
-					},
-				);
-			},
-		).finally(() => {
-			this.currentSessionPromise = null;
-		});
-
-		return this.currentSessionPromise;
-	}
-
 	async getAccessToken(): Promise<string | null> {
-		const session = await this.getCurrentSession();
-		return session?.getAccessToken().getJwtToken() ?? null;
+		try {
+			const { tokens } = await this.auth.fetchAuthSession();
+			return tokens?.accessToken.toString() ?? null;
+		} catch {
+			return null;
+		}
 	}
 
 	async refreshSession(): Promise<void> {
-		const cognitoUser = this.userPool.getCurrentUser();
-		if (!cognitoUser) {
-			throw new Error("ユーザーが見つかりません");
-		}
-
-		const session = await this.getCurrentSession();
-		if (!session) {
+		const { tokens } = await this.auth.fetchAuthSession({
+			forceRefresh: true,
+		});
+		if (!tokens) {
 			throw new Error("セッションの取得に失敗しました");
 		}
-
-		const refreshToken = session.getRefreshToken();
-		return new Promise((resolve, reject) => {
-			cognitoUser.refreshSession(refreshToken, (error) => {
-				if (error) {
-					reject(error);
-					return;
-				}
-				resolve();
-			});
-		});
 	}
 }
 
