@@ -164,6 +164,17 @@ Cloudflare Workers + Hono で構築するエッジキャッシュ・ルーティ
 - クオリティ: デフォルト値を使用（パラメータ不要）
 - `w`, `h` どちらも省略時は原本をWebP変換のみで返却
 
+#### wrangler から Cloudflare CLI（cf）への乗り換え（2026-12-19）
+
+CDN Worker の設定ファイルを `wrangler.jsonc` から `cloudflare.config.ts` に替えた。この乗り換えで、本ドキュメントの次の記述が変わった。
+
+- 本ドキュメントの `wrangler.jsonc` は、`packages/cdn/cloudflare.config.ts` に置き換わった
+- カスタムドメインは `routes` ではなく `worker.domains` で設定する
+- R2 Binding は `bindings.r2()` で設定する
+- 環境は `--env` ではなく `--mode` で選ぶ。本番は `prod`、STG は `stg` で、`--mode` を付けないとローカル開発用の設定になる
+- 開発サーバーのポートは `packages/cdn/vite.config.ts` で設定する
+- デプロイは `wrangler deploy` ではなく `cf deploy --mode <環境>` で行う
+
 ### 2. Image Processor (`packages/image-processor/`)
 
 Rust / Axum で構築する画像加工オリジンサーバー。Google Cloud Run にデプロイ。
@@ -434,3 +445,10 @@ sequenceDiagram
 ### Phase 5: CI/CD
 1. GitHub Actions ワークフロー追加（cdn, image-processor）
 2. CI に lint + typecheck 追加
+
+## Docの編集の履歴
+
+| 編集日     | 編集者       | 内容     |
+| ---------- | ------------ | -------- |
+| 2026-02-20 | sendo-kakeru | 初版作成 |
+| 2026-12-19 | sendo-kakeru | wrangler から Cloudflare CLI（cf）への乗り換えを反映 |
