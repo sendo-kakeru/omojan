@@ -19,7 +19,9 @@ export default defineConfig((config) => ({
 		global: "globalThis",
 	},
 	plugins: [
-		cloudflare({ viteEnvironment: { name: "ssr" } }),
+		// api（9229）と cdn（9230）と同時に起動するので、インスペクターのポートを固定してずらす。
+		// 空きポートの自動選択に任せると、同時に起動したときに取り合いになって起動に失敗する
+		cloudflare({ inspectorPort: 9231, viteEnvironment: { name: "ssr" } }),
 		tailwindcss(),
 		reactRouter(),
 		tsconfigPaths(),
