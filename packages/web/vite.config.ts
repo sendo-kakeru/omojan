@@ -1,3 +1,4 @@
+import { createServer } from "node:net";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { reactRouter } from "@react-router/dev/vite";
 import { sentryReactRouter } from "@sentry/react-router/vite";
@@ -14,12 +15,34 @@ export const webClientEnvSchema = object({
 	VITE_COGNITO_USER_POOL_ID: string(),
 });
 
-export default defineConfig((config) => ({
+function isPortFree({ port }: { port: number }): Promise<boolean> {
+	return new Promise((resolve) => {
+		const server = createServer()
+			.once("error", () => resolve(false))
+			.once("listening", () => server.close(() => resolve(true)))
+			.listen(port, "127.0.0.1");
+	});
+}
+
+// 開発サーバーは api（9229）と cdn（9230）と同時に起動する。インスペクターを空きポートの自動選択に任せると、
+// 3 つが同じポートを取り合って起動に失敗するので、9231 が空いていればそこに固定する。
+// 空いていないとき（別のチェックアウトで起動中など）と、開発サーバーの起動中にも実行するビルド（プリレンダー）とプレビューは、自動選択に任せる
+const DEV_INSPECTOR_PORT = 9231;
+
+export default defineConfig(async (config) => ({
 	define: {
 		global: "globalThis",
 	},
 	plugins: [
-		cloudflare({ viteEnvironment: { name: "ssr" } }),
+		cloudflare({
+			inspectorPort:
+				config.command === "serve" &&
+				!config.isPreview &&
+				(await isPortFree({ port: DEV_INSPECTOR_PORT }))
+					? DEV_INSPECTOR_PORT
+					: undefined,
+			viteEnvironment: { name: "ssr" },
+		}),
 		tailwindcss(),
 		reactRouter(),
 		tsconfigPaths(),

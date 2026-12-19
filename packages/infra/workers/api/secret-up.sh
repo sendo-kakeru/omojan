@@ -20,4 +20,15 @@ case "$ENV" in
 esac
 
 cd "$API_DIR"
-pnpm wrangler secret bulk "$VARS_FILE" --env "$ENV"
+# cf の一括更新は JSON しか受け取らないので、.env 形式から変換して渡す。値がプロセス一覧やディスクに残らないよう標準入力で渡す
+node --input-type=module -e '
+import { readFileSync } from "node:fs";
+import { parseEnv } from "node:util";
+
+const secrets = Object.fromEntries(
+  Object.entries(parseEnv(readFileSync(process.argv[1], "utf8"))).map(
+    ([name, text]) => [name, { name, text, type: "secret_text" }],
+  ),
+);
+process.stdout.write(JSON.stringify({ secrets }));
+' "$VARS_FILE" | pnpm exec cf workers secrets bulk-edit --worker "api-$ENV" --file /dev/stdin
