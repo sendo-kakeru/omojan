@@ -22,6 +22,10 @@ test-results
 # Cloudflare CLI（cf）のビルド出力、生成された型、ローカルの状態
 .cloudflare
 
+# wrangler の生成物。cf は作らないが、乗り換え前からあるチェックアウトに残っている
+worker-configuration.d.ts
+.wrangler
+
 # Turbo
 .turbo
 
