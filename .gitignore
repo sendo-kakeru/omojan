@@ -19,6 +19,9 @@ coverage
 playwright-report
 test-results
 
+# Cloudflare CLI（cf）のビルド出力、生成された型、ローカルの状態
+.cloudflare
+
 # Wrangler
 worker-configuration.d.ts
 .wrangler
