@@ -13,11 +13,11 @@ type Target = {
 const local: Target = { cdnWorker: "cdn", name: "api" };
 
 /**
- * --mode で選ぶ環境。
- * ここにないモード（cf dev の development、--mode を付けないビルドの production）は local になる。
+ * モードごとの環境。cf dev は development、--mode を付けないビルドは production、Vitest は test を渡す。
  * 本番を production ではなく prod にしているのは、--mode の付け忘れで本番が選ばれないようにするため
  */
 const targets: Record<string, Target> = {
+	development: local,
 	e2e: {
 		cdnWorker: "cdn",
 		name: "api-e2e",
@@ -31,16 +31,23 @@ const targets: Record<string, Target> = {
 		name: "api-production",
 		vars: { ENV: "production", WEB_URL: "https://omojan.com" },
 	},
+	production: local,
 	stg: {
 		cdnWorker: "cdn-staging",
 		domain: "api-stg.omojan.com",
 		name: "api-staging",
 		vars: { ENV: "staging", WEB_URL: "https://stg.omojan.com" },
 	},
+	test: local,
 };
 
 export default defineConfig((ctx) => {
-	const target = targets[ctx.mode ?? ""] ?? local;
+	// モードを渡さないツールは、ローカル用の設定で動かす
+	const target = ctx.mode === undefined ? local : targets[ctx.mode];
+	// モードを打ち間違えたときに、ローカル用の設定がデプロイされないようにする（wrangler も未知の --env をエラーにしていた）
+	if (!target) {
+		throw new Error(`未知のモードです: ${ctx.mode}`);
+	}
 	// cf dev は、ここで宣言したキーだけを .dev.vars（e2e は .dev.vars.e2e）からワーカーに渡す。
 	// デプロイ先で宣言すると、未設定のシークレットがあるときデプロイが失敗するようになるので、宣言しない
 	const devSecret = target.domain ? undefined : bindings.secret();

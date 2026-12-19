@@ -16,8 +16,12 @@ const local: Target = {
 	webUrl: "http://localhost:5173",
 };
 
-// --mode で選ぶ環境。ここにないモード（cf dev の development、--mode を付けないビルドの production）は local になる
+/**
+ * モードごとの環境。cf dev は development、--mode を付けないビルドは production、Vitest は test を渡す。
+ * 本番を production ではなく prod にしているのは、--mode の付け忘れで本番が選ばれないようにするため
+ */
 const targets: Record<string, Target> = {
+	development: local,
 	prod: {
 		bucket: "omojan-ugc-prod",
 		domain: "cdn.omojan.com",
@@ -26,6 +30,7 @@ const targets: Record<string, Target> = {
 			"https://image-processor-prod-158363594746.asia-northeast1.run.app",
 		webUrl: "https://omojan.com",
 	},
+	production: local,
 	stg: {
 		bucket: "omojan-ugc-stg",
 		domain: "cdn-stg.omojan.com",
@@ -34,10 +39,16 @@ const targets: Record<string, Target> = {
 			"https://image-processor-stg-158363594746.asia-northeast1.run.app",
 		webUrl: "https://stg.omojan.com",
 	},
+	test: local,
 };
 
 export default defineConfig((ctx) => {
-	const target = targets[ctx.mode ?? ""] ?? local;
+	// モードを渡さないツールは、ローカル用の設定で動かす
+	const target = ctx.mode === undefined ? local : targets[ctx.mode];
+	// モードを打ち間違えたときに、ローカル用の設定がデプロイされないようにする（wrangler も未知の --env をエラーにしていた）
+	if (!target) {
+		throw new Error(`未知のモードです: ${ctx.mode}`);
+	}
 	const isLocal = target.domain === undefined;
 	// cf dev は、ここで宣言したキーだけを .dev.vars からワーカーに渡す。
 	// デプロイ先で宣言すると、未設定のシークレットがあるときデプロイが失敗するようになるので、宣言しない

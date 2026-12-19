@@ -12,22 +12,33 @@ const local: Target = {
 	name: "web",
 };
 
-// --mode で選ぶ環境。ここにないモード（cf dev の development、--mode を付けないビルドの production）は local になる
+/**
+ * モードごとの環境。react-router dev は development、--mode を付けないビルドは production、Vitest は test を渡す。
+ * 本番を production ではなく prod にしているのは、--mode の付け忘れで本番が選ばれないようにするため
+ */
 const targets: Record<string, Target> = {
+	development: local,
 	prod: {
 		apiUrl: "https://api.omojan.com",
 		domains: ["omojan.com", "www.omojan.com"],
 		name: "web-production",
 	},
+	production: local,
 	stg: {
 		apiUrl: "https://api-stg.omojan.com",
 		domains: ["stg.omojan.com"],
 		name: "web-staging",
 	},
+	test: local,
 };
 
 export default defineConfig((ctx) => {
-	const target = targets[ctx.mode ?? ""] ?? local;
+	// モードを渡さないツールは、ローカル用の設定で動かす
+	const target = ctx.mode === undefined ? local : targets[ctx.mode];
+	// モードを打ち間違えたときに、ローカル用の設定がデプロイされないようにする（wrangler も未知の --env をエラーにしていた）
+	if (!target) {
+		throw new Error(`未知のモードです: ${ctx.mode}`);
+	}
 
 	return {
 		worker: {
