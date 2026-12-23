@@ -70,7 +70,7 @@ export async function clientLoader({
 		});
 
 		// handleOAuthCallbackから返されたトークンを直接使用する
-		// CognitoUserPool経由でのトークン取得はSafari ITPによりlocalStorageが即座に利用できない場合があるため、初回ログイン時に失敗する可能性がある
+		// CognitoAuth経由でのトークン取得はSafari ITPによりlocalStorageが即座に利用できない場合があるため、初回ログイン時に失敗する可能性がある
 		const honoClient = hc<Api>(import.meta.env.VITE_API_URL, {
 			headers: { Authorization: `Bearer ${accessToken}` },
 		});
