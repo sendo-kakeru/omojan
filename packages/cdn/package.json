@@ -17,7 +17,7 @@
 	},
 	"dependencies": {
 		"@repo/shared": "workspace:*",
-		"hono": "5.0.3",
+		"hono": "5.0.4",
 		"valibot": "1.6.0"
 	},
 	"devDependencies": {

@@ -2,7 +2,7 @@
 	"dependencies": {
 		"aws-jwt-verify": "5.2.1",
 		"drizzle-valibot": "0.4.2",
-		"hono": "5.0.3",
+		"hono": "5.0.4",
 		"valibot": "1.6.0"
 	},
 	"devDependencies": {
