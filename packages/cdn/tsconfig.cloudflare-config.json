@@ -1,0 +1,12 @@
+{
+	"compilerOptions": {
+		"composite": true,
+		"emitDeclarationOnly": true,
+		"incremental": true,
+		"outDir": ".cloudflare/tsc",
+		"rootDir": ".",
+		"types": ["node"]
+	},
+	"extends": "@repo/typescript-config/base.json",
+	"include": ["cloudflare.config.ts"]
+}
