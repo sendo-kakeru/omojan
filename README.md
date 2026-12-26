@@ -19,18 +19,17 @@
 
 ### 事前準備: Cloudflare へのログイン
 
-`packages/cdn` は開発時もリモートの R2 バケット（`omojan-ugc-dev`）に接続するため（`wrangler.jsonc` の `"remote": true`）、Cloudflare へのログインが必要です。ログインしていないと `pnpm dev` が起動できません。
-
-初回のみ、以下を実行してブラウザでログインしてください。アカウントは `omojan.online@gmail.com` を使用します。
+`packages/cdn` は開発時もリモートの R2 バケット（`omojan-ugc-dev`）に接続するため（`cloudflare.config.ts` の `dev: { remote: true }`）、Cloudflare へのログインが必要です。ログインしていないと `pnpm dev` が起動できません。
+wrangler のログインは引き継がれないので、wrangler でログイン済みでも実行してください。
 
 ```bash
-pnpm --filter @repo/cdn exec wrangler login
+pnpm --filter @repo/cdn exec cf auth login
 ```
 
 ログイン状態は以下で確認できます。
 
 ```bash
-pnpm --filter @repo/cdn exec wrangler whoami
+pnpm --filter @repo/cdn exec cf auth whoami
 ```
 
 ### 起動

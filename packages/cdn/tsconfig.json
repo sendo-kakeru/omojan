@@ -2,8 +2,9 @@
 	"compilerOptions": {
 		"lib": ["ESNext", "DOM"],
 		"outDir": "./dist",
-		"rootDir": "./src"
+		"rootDir": "."
 	},
 	"exclude": ["dist", "vitest.config.ts"],
-	"extends": "@repo/typescript-config/base.json"
+	"extends": "@repo/typescript-config/base.json",
+	"include": ["**/*", ".cloudflare/types"]
 }
