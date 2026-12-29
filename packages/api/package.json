@@ -18,7 +18,7 @@
 		"@repo/mock": "workspace:*",
 		"@repo/tsup-config": "workspace:*",
 		"@repo/typescript-config": "workspace:*",
-		"@types/node": "24.19.4",
+		"@types/node": "24.19.5",
 		"cf": "1.1.0",
 		"drizzle-seed": "0.3.1",
 		"tsx": "4.23.16",
