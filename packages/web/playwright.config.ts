@@ -31,6 +31,8 @@ export default defineConfig({
 		{
 			command: "pnpm run dev:e2e",
 			cwd: "../api",
+			// cf dev は vite を別のプロセスグループで起動する。既定の SIGKILL では vite が残り、Playwright が終了を待ち続ける
+			gracefulShutdown: { signal: "SIGTERM", timeout: 10_000 },
 			reuseExistingServer: !process.env.CI,
 			timeout: 180_000,
 			url: API_URL,
