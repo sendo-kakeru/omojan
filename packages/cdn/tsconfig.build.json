@@ -1,4 +1,12 @@
 {
+	"compilerOptions": {
+		"rootDir": "./src",
+		"tsBuildInfoFile": ".cloudflare/tsc/tsconfig.build.tsbuildinfo"
+	},
 	"extends": "./tsconfig.json",
-	"include": ["src", "worker-configuration.d.ts"]
+	"include": ["src", ".cloudflare/types"],
+	// 生成された型（.cloudflare/types）が cloudflare.config.ts を読み込むので、別のプロジェクトとしてビルドする。
+	// 同じプロジェクトに入れると、cloudflare.config.ts も出力の対象になり、dist の構成が dist/src/... になる。
+	// それでもいいがパスが不自然なのでこの形を採用。
+	"references": [{ "path": "./tsconfig.cloudflare-config.json" }]
 }

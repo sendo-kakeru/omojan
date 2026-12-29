@@ -19,7 +19,8 @@ coverage
 playwright-report
 test-results
 
-# Wrangler
+# Cloudflare
+.cloudflare
 worker-configuration.d.ts
 .wrangler
 

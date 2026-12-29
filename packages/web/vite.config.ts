@@ -18,8 +18,18 @@ export default defineConfig((config) => ({
 	define: {
 		global: "globalThis",
 	},
+	// --mode を付けないビルド（react-router build）のモードを、Vite の既定の production から development にする。
+	// production は本番の設定なので、--mode を付け忘れたビルドが本番向けになり、cf deploy --prebuilt で本番に配られないようにする
+	mode: "development",
 	plugins: [
-		cloudflare({ viteEnvironment: { name: "ssr" } }),
+		cloudflare({
+			// 開発サーバーは api（9229）と cdn（9230）と同時に起動する。
+			// 自動選択に任せると、3 つが同じポートを取り合って起動に失敗するので、9231 に固定。
+			// 開発サーバーの起動中にも実行するビルド（プリレンダー）とプレビューは、自動選択に任せる
+			inspectorPort:
+				config.command === "serve" && !config.isPreview ? 9231 : undefined,
+			viteEnvironment: { name: "ssr" },
+		}),
 		tailwindcss(),
 		reactRouter(),
 		tsconfigPaths(),

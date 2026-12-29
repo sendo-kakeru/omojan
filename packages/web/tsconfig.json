@@ -12,6 +12,7 @@
 		"**/*",
 		"**/.server/**/*",
 		"**/.client/**/*",
-		".react-router/types/**/*"
+		".react-router/types/**/*",
+		".cloudflare/types"
 	]
 }
