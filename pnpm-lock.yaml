@@ -548,8 +548,8 @@ importers:
         specifier: 1.33.6
         version: 1.33.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       amazon-cognito-identity-js:
-        specifier: 10.0.4
-        version: 10.0.4
+        specifier: 10.1.0
+        version: 10.1.0
       classnames:
         specifier: 2.5.1
         version: 2.5.1
@@ -4042,8 +4042,8 @@ packages:
     engines: {node: '>=0.4.0'}
     hasBin: true
 
-  amazon-cognito-identity-js@10.0.4:
-    resolution: {integrity: sha512-2+Xb9rzXY0xYrvFBzW+StcldtSPQw96kLtX6XQCYpWD6KAtylmHXJCjB+o+T+lRBR7t0KemgKJVRLw7i58Ueeg==}
+  amazon-cognito-identity-js@10.1.0:
+    resolution: {integrity: sha512-pp7k3NfCh3veSl7d/7wEuxGH39pETMmNrGhTCjneUblBd+WXEbBMEfIJAcaiWgndEtK2J7FNPVLP+ObORplAyg==}
     engines: {node: '>=20'}
 
   ansi-regex@5.0.1:
@@ -8641,7 +8641,7 @@ snapshots:
 
   acorn@8.19.0: {}
 
-  amazon-cognito-identity-js@10.0.4:
+  amazon-cognito-identity-js@10.1.0:
     dependencies:
       '@aws-crypto/sha256-js': 5.2.0
       aws-jwt-verify: 5.2.1
